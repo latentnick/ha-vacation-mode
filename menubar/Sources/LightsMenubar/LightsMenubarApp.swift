@@ -1,6 +1,8 @@
 import SwiftUI
 import AppKit
 import Combine
+import IOKit.pwr_mgt
+import os
 
 @main
 struct LightsMenubarApp: App {
@@ -32,8 +34,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var recorder: LutronRecorder!
     private var cancellable: AnyCancellable?
     private var configWindow: NSWindow?
+    private var sleepAssertion: IOPMAssertionID?
+    private let log = Logger(subsystem: "com.nicklee.lights-menubar", category: "PowerManagement")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // HomeKit must remain reachable even when away mode is off. Keep the
+        // system available for recording and scheduling, but let the display sleep.
+        var assertion = IOPMAssertionID(0)
+        let result = IOPMAssertionCreateWithName(
+            kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
+            IOPMAssertionLevel(kIOPMAssertionLevelOn),
+            "Lights: HomeKit availability, history recording, and scheduled lighting" as CFString,
+            &assertion
+        )
+        if result == kIOReturnSuccess {
+            sleepAssertion = assertion
+        } else {
+            log.error("Could not prevent idle sleep: \(result, privacy: .public)")
+        }
+
         watcher = StateWatcher()
         recorder = LutronRecorder(watcher: watcher)
         recorder.start(config: AppConfig.load())
@@ -90,6 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         recorder?.stop()
         switchDaemon?.stop()
+        if let sleepAssertion {
+            IOPMAssertionRelease(sleepAssertion)
+            self.sleepAssertion = nil
+        }
     }
 
     private func updateIcon(on: Bool) {

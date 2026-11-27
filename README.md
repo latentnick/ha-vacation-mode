@@ -56,13 +56,14 @@ at execution time.
 - [Swift](https://www.swift.org/install/) 6.3+ toolchain (Xcode or command-line tools) to build
 - [Node.js](https://nodejs.org/) — vendored into the app bundle at build time for the HomeKit daemon and Lutron helper
 - A paired Caséta hub for direct Lutron operation
-- A Mac that stays on while you're away (it runs the menubar app and the switch)
+- A Mac that stays on while you're away (it runs the menubar app and the switch). While running, Lights prevents automatic idle system sleep, even when away mode is off, so HomeKit stays available and history continues recording. The display can still sleep. Quitting Lights releases this sleep prevention; explicitly choosing Sleep, shutting down, or closing a laptop lid can still interrupt service.
 
 ## Build
 
 ```bash
 cd menubar
 ./build.sh
+./install.sh
 ```
 
 This compiles the release app and bundles the HomeKit daemon, its dependencies, the Lutron helper, and a pinned Node.js runtime into `menubar/build/LightsMenubar.app`. The build signs the bundle with an available Developer ID identity, falling back to ad-hoc signing. Copy that to `/Applications` and launch it. In the app’s settings, enable **Launch at login** under **Startup** to open it automatically after you log in. This setting applies immediately without clicking Save. If macOS requires approval, use **Open Login Items…** to allow it in System Settings. It does not run before login.
